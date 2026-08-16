@@ -12,7 +12,7 @@ interface VideoData {
 const videos: VideoData[] = [
   { src: '/hero-road.mp4', title: '非常用設備工事' },
   { src: '/hero-plant.mp4', title: '施工管理業務' },
-  { src: '/hero-addon.mp4', title: '追加動画' }
+  { src: '/hero-addon.mp4', title: '現場の空気' }
 ]
 
 export default function SwitchingVideoBackground() {
@@ -20,15 +20,21 @@ export default function SwitchingVideoBackground() {
   const [mounted, setMounted] = useState(false)
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0)
   const [useFallback, setUseFallback] = useState(false)
+  const [reducedMotion, setReducedMotion] = useState(false)
   const isTransitioningRef = useRef(false)
 
   useEffect(() => {
     setMounted(true)
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setReducedMotion(mq.matches)
+    const handleChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches)
+    mq.addEventListener('change', handleChange)
+    return () => mq.removeEventListener('change', handleChange)
   }, [])
 
   // 動画切り替え管理（シンプル版）
   useEffect(() => {
-    if (!mounted) return
+    if (!mounted || reducedMotion) return
     
     // 全ての動画を停止
     videoRefs.current.forEach((video) => {
@@ -75,7 +81,25 @@ export default function SwitchingVideoBackground() {
     return () => {
       currentVideo.removeEventListener('ended', handleEnded)
     }
-  }, [mounted, currentVideoIndex])
+  }, [mounted, currentVideoIndex, reducedMotion])
+
+  // 動きを減らす設定のユーザーには先頭フレームを静止画として表示
+  if (mounted && reducedMotion) {
+    return (
+      <div className="absolute inset-0 z-0">
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900" />
+        <video
+          src={videos[0].src}
+          muted
+          playsInline
+          preload="metadata"
+          className="absolute inset-0 w-full h-full object-cover"
+          style={{ pointerEvents: 'none' }}
+        />
+        <div className="absolute inset-0 bg-slate-900/40" />
+      </div>
+    )
+  }
 
   if (!mounted) {
     return (
